@@ -11,7 +11,7 @@
 # Geometry, limits and the collision envelope were frozen in M1 (ADR 0003; derivation in
 # docs/kinematics/). Module sizes are first estimates until M2 (dynamics + actuator sizing).
 
-version: "1.0"            # frozen in M1 (ADR 0003); bump on every reviewed change
+version: "1.1"            # 1.0 frozen in M1 (ADR 0003); 1.1 adds joint_driver, drives, mass_estimate (ADR 0004)
 
 joints:
   - name: base_yaw          # J1, module L
@@ -74,6 +74,41 @@ rates_hz:
   joint_position: [1000, 2000]
   host: 1000
   canfd_cycle: 1000
+
+joint_driver:               # every joint module's driver board (ADR 0004, from Helix Drive ADR 0005)
+  mcu: STM32G474RE          # not the plan's STM32G431: 128 KB cannot hold two MCUboot slots of the 51.6 KB drive image
+  flash_kb: 512             # pin-compatible LQFP64, same 170 MHz Cortex-M4F, same peripherals the drive uses
+  sysclk_hz: 170000000
+  firmware: helix-drive     # vendored in third_party/helix-drive (commit in HELIX_DRIVE_COMMIT)
+
+drives:                     # per-joint servo drives. Values mirror third_party/helix-drive/drive.yaml, the source
+  shoulder_pitch:           # of truth for the drive; tests/sim/test_drive_vendor.py fails if the two disagree.
+    firmware_in_loop: true  # sim.fil runs the Helix Drive drivectl library on J2 (ADR 0004)
+    motor: "T-Motor MN8014 KV100"
+    kv_rpm_per_v: 100.0
+    pole_pairs: 20
+    r_phase_ohm: 0.100
+    l_phase_h: 80.0e-6
+    j_rotor_kgm2: 3.0e-4
+    ratio: 20.0             # = modules.L.ratio
+    iq_max_a: 22.0          # 22 A x Kt 0.0827 x 20 = 36.4 N*m at the joint before reducer losses
+    f_current_hz: 20000     # current loop = PWM rate
+    velocity_div: 10        # 2 kHz velocity loop
+    position_div: 20        # 1 kHz position loop
+    bandwidth_hz: {current: 1500.0, velocity: 40.0, position: 6.0}
+    amax_rad_s2: 10.0       # drive trajectory generator
+    following_error_rad: 0.30
+
+mass_estimate:              # INTERIM lumped mass model for the M6 firmware-in-the-loop sim only (ADR 0004).
+  gyration_radius_m: 0.04   # each link is a point mass with isotropic inertia m*k^2; M2 sizing replaces all of this
+  links:                    # mass (kg) and centre of mass in the link's joint frame (zero pose, base axes)
+    base_yaw:       {mass: 1.20, com: [0.000, -0.060, 0.100]}   # turret + J2 L module
+    shoulder_pitch: {mass: 1.15, com: [0.220, 0.028, 0.000]}    # upper-arm tube 0.35 kg + J3 M module 0.8 kg
+    elbow_pitch:    {mass: 0.60, com: [0.090, 0.000, 0.000]}    # forearm housing + J4 S module
+    forearm_roll:   {mass: 0.15, com: [0.100, 0.000, 0.000]}    # forearm end + J5 clevis
+    wrist_pitch:    {mass: 0.30, com: [0.020, 0.000, 0.000]}    # J5 S module output
+    wrist_roll:     {mass: 0.50, com: [0.030, 0.000, 0.000]}    # J6 S module + gripper
+  payload: {mass: 1.00}     # ratings.payload_kg, a point mass at the TCP while a block is carried
 
 modules:                    # first sizing (plan sec. 3); M2 replaces these with the sizing loop's result
   L: {reducer: cycloidal, ratio: 20, peak_torque_nm: 35.0}

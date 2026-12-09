@@ -22,7 +22,8 @@ def test_spec_limits_inside_derived(derived):
 
 
 def test_spec_frozen():
-    assert load_spec().raw["version"] == "1.0"
+    """Geometry and limits were frozen at 1.0 (ADR 0003); 1.x only adds sections (1.1: ADR 0004)."""
+    assert load_spec().raw["version"].startswith("1.")
 
 
 def test_wrist_contact_closed_form(derived):

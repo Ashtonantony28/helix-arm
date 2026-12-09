@@ -38,9 +38,7 @@ ACCENT, OK, WARN = "#f0883e", "#3fb950", "#f85149"
 LINK_COL = {"base": "#6e7681", "base_yaw": "#8b949e", "shoulder_pitch": "#58a6ff", "elbow_pitch": "#58a6ff",
             "wrist_pitch": "#d2a8ff", "wrist_roll": ACCENT}
 CUBE = 0.04            # carried block edge, m (illustration)
-PICK = np.array([0.34, -0.20, 0.05])      # TCP at the grasp: block centre is 30 mm lower, resting on the table
-PLACE = np.array([0.20, 0.30, 0.05])
-LIFT = 0.17
+from sim.trajectory import LIFT, PICK, PLACE  # noqa: E402  (the same task the firmware-in-the-loop sim runs)
 
 
 def _Rz(t):
